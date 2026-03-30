@@ -1,0 +1,17 @@
+# Data files - too large for GitHub
+tennis_atp/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+*.pkl
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Credentials - never push these
+*.env
