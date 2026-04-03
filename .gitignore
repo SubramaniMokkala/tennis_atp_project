@@ -16,5 +16,4 @@ Thumbs.db
 # Credentials - never push these
 *.env
 
-# Migration script (not needed in deployment)
-migrate_to_sqlite.py
+# Migration/utility scripts (one-off, not needed in deployment)
