@@ -1,19 +1,13 @@
 import pandas as pd
-import mysql.connector
-import os
+import sqlite3
 import warnings
-from dotenv import load_dotenv
 
-load_dotenv()
 warnings.filterwarnings('ignore')
 
+DB_PATH = "tennis_atp.db"
+
 def get_connection():
-    return mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password=os.getenv("DB_PASSWORD"),
-        database="tennis_atp"
-    )
+    return sqlite3.connect(DB_PATH)
 
 def run_query(sql, params=None):
     conn = get_connection()
@@ -33,13 +27,13 @@ def get_surface_winrate(min_matches=150, from_year=2015):
             COUNT(*) AS total_matches
         FROM (
             SELECT winner_name AS player, surface, tourney_date, 'W' AS result
-            FROM matches WHERE YEAR(tourney_date) >= %s
+            FROM matches WHERE CAST(strftime('%Y', tourney_date) AS INTEGER) >= ?
             UNION ALL
             SELECT loser_name, surface, tourney_date, 'L' AS result
-            FROM matches WHERE YEAR(tourney_date) >= %s
+            FROM matches WHERE CAST(strftime('%Y', tourney_date) AS INTEGER) >= ?
         ) AS all_matches
         GROUP BY player
-        HAVING total_matches >= %s
+        HAVING total_matches >= ?
         ORDER BY ABS(clay_win_pct - hard_win_pct) DESC
         LIMIT 15
     """
@@ -52,10 +46,10 @@ def get_form_index(from_year=2023):
                 ROW_NUMBER() OVER (PARTITION BY player ORDER BY match_date DESC) AS match_num
             FROM (
                 SELECT winner_name AS player, tourney_date AS match_date, 1 AS result
-                FROM matches WHERE YEAR(tourney_date) >= %s
+                FROM matches WHERE CAST(strftime('%Y', tourney_date) AS INTEGER) >= ?
                 UNION ALL
                 SELECT loser_name, tourney_date, 0
-                FROM matches WHERE YEAR(tourney_date) >= %s
+                FROM matches WHERE CAST(strftime('%Y', tourney_date) AS INTEGER) >= ?
             ) AS all_matches
         ),
         last_10 AS (
@@ -83,13 +77,13 @@ def get_giant_killers(from_year=2015):
             MIN(loser_rank) AS highest_ranked_victim,
             MIN(winner_rank) AS best_rank_when_upset,
             MAX(winner_rank) AS worst_rank_when_upset,
-            GROUP_CONCAT(DISTINCT YEAR(tourney_date) ORDER BY YEAR(tourney_date)) AS years_active
+            GROUP_CONCAT(DISTINCT CAST(strftime('%Y', tourney_date) AS INTEGER)) AS years_active
         FROM matches
         WHERE loser_rank <= 10
         AND winner_rank > 50
         AND winner_rank IS NOT NULL
         AND loser_rank IS NOT NULL
-        AND YEAR(tourney_date) >= %s
+        AND CAST(strftime('%Y', tourney_date) AS INTEGER) >= ?
         GROUP BY winner_name
         HAVING upsets >= 2
         ORDER BY upsets DESC, avg_rank_diff DESC
@@ -124,7 +118,7 @@ def get_fatigue_analysis(from_year=2015):
             FROM match_lengths
             WHERE prev_match_minutes IS NOT NULL
             AND prev_tourney_id = tourney_id
-            AND YEAR(tourney_date) >= %s
+            AND CAST(strftime('%Y', tourney_date) AS INTEGER) >= ?
         )
         SELECT
             prev_match_length,
@@ -144,10 +138,10 @@ def get_winning_streaks():
                 ROW_NUMBER() OVER (PARTITION BY player ORDER BY tourney_date, result DESC) AS match_row
             FROM (
                 SELECT winner_name AS player, tourney_date, surface, 1 AS result
-                FROM matches WHERE YEAR(tourney_date) >= 2000
+                FROM matches WHERE CAST(strftime('%Y', tourney_date) AS INTEGER) >= 2000
                 UNION ALL
                 SELECT loser_name, tourney_date, surface, 0 AS result
-                FROM matches WHERE YEAR(tourney_date) >= 2000
+                FROM matches WHERE CAST(strftime('%Y', tourney_date) AS INTEGER) >= 2000
             ) AS combined
         ),
         streak_groups AS (
@@ -186,8 +180,8 @@ def get_head_to_head(player1, player2):
                 surface,
                 CASE WHEN winner_name < loser_name THEN 1 ELSE 0 END AS p1_won
             FROM matches
-            WHERE winner_name IN (%s, %s)
-            AND loser_name IN (%s, %s)
+            WHERE winner_name IN (?, ?)
+            AND loser_name IN (?, ?)
         )
         SELECT p1 AS player1, p2 AS player2,
             COUNT(*) AS total_matches,
@@ -207,7 +201,7 @@ def get_head_to_head(player1, player2):
 def get_slam_performance(players=None):
     if players is None:
         players = ['Novak Djokovic', 'Rafael Nadal', 'Roger Federer']
-    placeholders = ','.join(['%s'] * len(players))
+    placeholders = ','.join(['?'] * len(players))
     sql = f"""
         WITH slam_matches AS (
             SELECT player, round, result,
@@ -223,7 +217,7 @@ def get_slam_performance(players=None):
                 FROM matches WHERE tourney_level = 'G'
             ) AS slam_all
             WHERE player IN ({placeholders})
-            AND YEAR(tourney_date) >= 2005
+            AND CAST(strftime('%Y', tourney_date) AS INTEGER) >= 2005
         )
         SELECT player, round, round_order,
             COUNT(*) AS total_matches,
