@@ -17,3 +17,4 @@ Thumbs.db
 *.env
 
 # Migration/utility scripts (one-off, not needed in deployment)
+migrate_to_sqlite.py
