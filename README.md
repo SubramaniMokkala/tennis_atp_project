@@ -62,13 +62,16 @@ Tracks round-by-round win rates at Grand Slams for elite players using multi-lev
 ---
 
 ## Project Structure
+```
 tennis_atp_project/
 ├── app.py                  # Streamlit dashboard
 ├── queries.py              # Python query functions
 ├── load_data.py            # MySQL data loading script
+├── migrate_to_sqlite.py    # One-time MySQL → SQLite migration (local only)
 ├── tennis_atp.db           # SQLite deployment database
 ├── requirements.txt        # Python dependencies
 └── tennis_atp/             # Raw CSV source data (local only)
+```
 ---
 
 ## Dashboard Features
